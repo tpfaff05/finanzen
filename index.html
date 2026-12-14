@@ -153,7 +153,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <h2>Einträge</h2>
     <div id="list"></div>
   </div>
-  <div class="foot"><span id="status"></span><br><button id="backup">Sicherung kopieren</button></div>
+  <div class="foot"><span id="status"></span><br>Version 4 <button id="backup">Sicherung kopieren</button></div>
 </main>
 
 <button class="fab" id="add">+ Eintragen</button>
@@ -522,7 +522,11 @@ $("status").textContent=fresh?"Willkommen! Tippe oben auf ⚙ und trag deine Kon
 render();
 showLock();if(L)doUnlock();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  const had=!!navigator.serviceWorker.controller;let done=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!done&&!openId){done=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update();document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+}
 }
 </script>
 </body>
