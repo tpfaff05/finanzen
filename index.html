@@ -17,7 +17,7 @@
 :root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{overscroll-behavior-y:none}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:170px}
 body.locked{overflow:hidden}
 h1,h2,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -70,7 +70,7 @@ h2{font-size:19px;margin-bottom:12px}
 .it .v.p{color:var(--accT)}
 .foot{font-size:13px;color:var(--mut);padding:20px 4px;text-align:center}
 .foot button{background:none;border:0;color:inherit;text-decoration:underline;padding:8px;font-size:13px}
-.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:5;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:0 30px;min-height:58px;font:700 18px "Inter Tight",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));z-index:5;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:0 30px;min-height:58px;font:700 18px "Inter Tight",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
 /* Fenster */
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:none;touch-action:none}
 .veil.on{display:block}
@@ -123,10 +123,18 @@ label,.lab{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .tog input{width:22px;height:22px;accent-color:var(--acc)}
 details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 textarea.inp{font:13px/1.4 monospace;resize:vertical}
-.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:10px;z-index:20;font-size:15px;max-width:calc(100% - 24px)}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:10px;z-index:20;font-size:15px;max-width:calc(100% - 24px)}
 .toast.on{display:flex}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:40px;padding:0 10px}
 .toast button[hidden]{display:none}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;font-size:13px;font-weight:600;color:var(--mut);border-radius:12px}
+.tabs button svg{width:24px;height:24px}
+.tabs button[aria-current=page]{color:var(--accT)}
+.tabs button[aria-current=page] svg{background:color-mix(in srgb,var(--accT) 18%,transparent);border-radius:12px;width:56px;padding:2px 16px;box-sizing:content-box;margin:0 -16px}
+.mc h2{margin-bottom:4px}
+.mtop{margin:16px 4px 0}
+#pMoney .card:first-of-type{margin-top:8px}
 .lock{position:fixed;inset:0;z-index:50;background:var(--acc);color:#fff;display:grid;place-items:center;text-align:center;padding:24px}
 .lock[hidden]{display:none}
 .lock .fab{position:static;transform:none;background:#fff;color:var(--acc);margin-top:20px}
@@ -141,7 +149,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <div class="hsub" id="hSub"></div>
   </div>
 </header>
-<main class="wrap">
+<main class="wrap" id="pMain">
   <div class="card">
     <div class="mon"><button class="nav" id="prev" aria-label="Vorheriger Monat">‹</button><span id="mLbl"></span><button class="nav" id="next" aria-label="Nächster Monat">›</button></div>
     <div class="left" id="left"></div>
@@ -157,8 +165,46 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <h2>Einträge</h2>
     <div id="list"></div>
   </div>
-  <div class="foot"><span id="status"></span><br>Version 5 <button id="backup">Sicherung kopieren</button></div>
+  <div class="foot"><span id="status"></span><br>Version 6</div>
 </main>
+<main class="wrap" id="pMoney" hidden>
+  <p class="help mtop">Hier trägst du ein, was jeden Monat gleich ist. Änderungen werden sofort gespeichert.</p>
+  <div class="err" id="mErr" role="alert"></div>
+  <div class="card mc"><h2>Konten</h2>
+    <p class="help">Trag bei jedem Konto ein, wie viel gerade drauf ist. Die App rechnet ab dann mit deinen Einträgen weiter.</p>
+    <div id="accList"></div>
+    <div class="addrow"><input class="inp" id="newAcc" maxlength="24" placeholder="Neues Konto, z. B. Sparkonto"><button type="button" class="btn2" id="newAccB">Hinzufügen</button></div>
+    <label for="sInv">Bisher angelegt (ETF, Aktien usw.)</label><input class="inp" id="sInv" inputmode="decimal">
+  </div>
+
+  <div class="card mc"><h2>Monatsplan</h2>
+    <div class="row2">
+      <div><label for="sInc">Einnahmen pro Monat</label><input class="inp" id="sInc" inputmode="decimal"></div>
+      <div><label for="sIncD">kommen am Tag</label><input class="inp" id="sIncD" inputmode="numeric"></div>
+    </div>
+    <div class="row2">
+      <div><label for="sEtf">Sparplan pro Monat</label><input class="inp" id="sEtf" inputmode="decimal"></div>
+      <div><label for="sEtfD">abgebucht am Tag</label><input class="inp" id="sEtfD" inputmode="numeric"></div>
+    </div>
+    <label for="sPlanAcc">Beides läuft über das Konto</label><select class="inp" id="sPlanAcc"></select>
+    <label for="sGoal">So viel soll jeden Monat übrig bleiben</label><input class="inp" id="sGoal" inputmode="decimal">
+    <p class="help">Einnahmen und Sparplan trägt die App jeden Monat selbst ein.</p>
+  </div>
+
+  <div class="card mc"><h2>Abos und feste Ausgaben</h2>
+    <p class="help">Die App trägt sie an ihrem Tag jeden Monat automatisch als Ausgabe ein.</p>
+    <div id="subList"></div>
+    <div class="subadd">
+      <input class="inp" id="subN" maxlength="30" placeholder="Name, z. B. Netflix">
+      <div class="row2"><input class="inp" id="subA" inputmode="decimal" placeholder="Betrag in €"><select class="inp" id="subD" aria-label="Tag der Abbuchung"></select></div>
+      <button type="button" class="btn2" id="subB" style="width:100%">Abo hinzufügen</button>
+    </div>
+  </div>
+</main>
+<nav class="tabs" aria-label="Seiten">
+  <button type="button" data-p="pMain" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Übersicht</button>
+  <button type="button" data-p="pMoney"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Geld &amp; Plan</button>
+</nav>
 
 <button class="fab" id="add">+ Eintragen</button>
 <div class="veil" id="veil"></div>
@@ -184,39 +230,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
 <div class="sheet" id="set" role="dialog" aria-modal="true" aria-labelledby="setT">
   <div class="sh"><h2 id="setT">Einstellungen</h2><button type="button" class="x" data-close aria-label="Schließen">✕</button></div>
   <p class="help">Änderungen werden sofort gespeichert.</p>
-
-  <div class="sec"><h3>Konten</h3>
-    <p class="help">Trag bei jedem Konto ein, wie viel gerade drauf ist. Die App rechnet ab dann mit deinen Einträgen weiter.</p>
-    <div id="accList"></div>
-    <div class="addrow"><input class="inp" id="newAcc" maxlength="24" placeholder="Neues Konto, z. B. Sparkonto"><button type="button" class="btn2" id="newAccB">Hinzufügen</button></div>
-    <label for="sInv">Bisher angelegt (ETF, Aktien usw.)</label><input class="inp" id="sInv" inputmode="decimal">
-  </div>
-
-  <div class="sec"><h3>Monatsplan</h3>
-    <div class="row2">
-      <div><label for="sInc">Einnahmen pro Monat</label><input class="inp" id="sInc" inputmode="decimal"></div>
-      <div><label for="sIncD">kommen am Tag</label><input class="inp" id="sIncD" inputmode="numeric"></div>
-    </div>
-    <div class="row2">
-      <div><label for="sEtf">Sparplan pro Monat</label><input class="inp" id="sEtf" inputmode="decimal"></div>
-      <div><label for="sEtfD">abgebucht am Tag</label><input class="inp" id="sEtfD" inputmode="numeric"></div>
-    </div>
-    <label for="sPlanAcc">Beides läuft über das Konto</label><select class="inp" id="sPlanAcc"></select>
-    <label for="sGoal">So viel soll jeden Monat übrig bleiben</label><input class="inp" id="sGoal" inputmode="decimal">
-    <p class="help">Einnahmen und Sparplan trägt die App jeden Monat selbst ein.</p>
-  </div>
-
-  <div class="sec"><h3>Abos und feste Ausgaben</h3>
-    <p class="help">Die App trägt sie an ihrem Tag jeden Monat automatisch als Ausgabe ein.</p>
-    <div id="subList"></div>
-    <div class="subadd">
-      <input class="inp" id="subN" maxlength="30" placeholder="Name, z. B. Netflix">
-      <div class="row2"><input class="inp" id="subA" inputmode="decimal" placeholder="Betrag in €"><select class="inp" id="subD" aria-label="Tag der Abbuchung"></select></div>
-      <button type="button" class="btn2" id="subB" style="width:100%">Abo hinzufügen</button>
-    </div>
-  </div>
-
-  <div class="sec"><h3>Kategorien</h3>
+  <div class="sec" style="border-top:0;margin-top:4px"><h3>Kategorien</h3>
     <div class="seg" id="cSeg"><button type="button" data-t="aus" aria-pressed="true">Ausgaben</button><button type="button" data-t="ein" aria-pressed="false">Einnahmen</button><button type="button" data-t="anl" aria-pressed="false">Angelegt</button></div>
     <div class="catl" id="catL"></div>
     <div class="addrow"><input class="inp" id="sNewCat" maxlength="30" placeholder="Neue Kategorie"><button type="button" class="btn2" id="sNewCatB">Hinzufügen</button></div>
@@ -231,6 +245,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
   <div class="sec"><h3>Sicherheit und Daten</h3>
     <label class="tog"><input type="checkbox" id="sLock"> Mit Fingerabdruck sperren</label>
     <p class="help" id="lockHelp">Beim Öffnen fragt die App nach deinem Fingerabdruck oder der Handy-PIN.</p>
+    <button type="button" class="btn2" id="backup" style="width:100%;margin-top:10px">Sicherung kopieren</button>
     <details><summary>Daten einfügen (Umzug oder Sicherung)</summary>
       <p class="help">Ersetzt alles, was hier gerade gespeichert ist.</p>
       <textarea class="inp" id="impT" rows="4" placeholder='{"fin":1,…}'></textarea>
@@ -467,6 +482,14 @@ let tt;
 function toast(t,undo){$("toastT").textContent=t;$("toastB").hidden=!undo;$("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),undo?6000:2500)}
 $("toastB").addEventListener("click",()=>{if(lastDel){entries.push(lastDel);lastDel=null;saveE();render();$("toast").classList.remove("on")}});
 
+// ---------- Seiten ----------
+const ERR={set textContent(t){$("sErr").textContent=t;$("mErr").textContent=t}};
+let page="pMain";
+function showPage(p){page=p;$("pMain").hidden=p!=="pMain";$("pMoney").hidden=p!=="pMoney";$("add").hidden=p!=="pMain";
+  for(const b of document.querySelectorAll(".tabs button"))b.toggleAttribute("aria-current",b.dataset.p===p),b.dataset.p===p&&b.setAttribute("aria-current","page");
+  if(p==="pMoney"){ERR.textContent="";drawSet()}window.scrollTo(0,0)}
+document.querySelector(".tabs").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)showPage(b.dataset.p)});
+
 // ---------- Einstellungen ----------
 function drawSet(){
   $("accList").innerHTML=S.accounts.map(a=>`<div class="accrow" data-a="${esc(a.id)}"><input class="inp" data-f="name" value="${esc(a.name)}" aria-label="Name des Kontos" maxlength="24"><input class="inp" data-f="bal" inputmode="decimal" value="${toEur(accBal(a))}" aria-label="Aktueller Stand in Euro"><button type="button" class="x" data-f="rm" aria-label="Konto entfernen">✕</button></div>`).join("");
@@ -482,20 +505,20 @@ function drawSet(){
   $("catL").innerHTML=S.cats[cType].filter(c=>!c.h).map(c=>`<span>${esc(c.n)}<button type="button" data-k="${esc(c.k)}" aria-label="${esc(c.n)} entfernen">✕</button></span>`).join("");
   $("sw").innerHTML=COLORS.map(([c,n])=>`<button type="button" style="--c:${c}" data-c="${c}" aria-label="${n}" aria-pressed="${c===S.color}"></button>`).join("");
   for(const b of $("mSeg").children)b.setAttribute("aria-pressed",b.dataset.m===S.mode);
-  $("sErr").textContent="";
+  ERR.textContent="";
 }
 $("gear").addEventListener("click",()=>{drawSet();openPanel("set")});
 function changed(){saveS();render()}
 $("accList").addEventListener("change",ev=>{
   const row=ev.target.closest(".accrow");if(!row)return;const a=acc(row.dataset.a);if(!a)return;
   if(ev.target.dataset.f==="name"){const n=ev.target.value.trim().slice(0,24);if(n)a.name=n;else ev.target.value=a.name}
-  if(ev.target.dataset.f==="bal"){const v=parseAmt(ev.target.value);if(v==null){$("sErr").textContent="Bitte nur Beträge eintragen, z. B. 1234,56.";return}a.bal+=v-accBal(a);ev.target.value=toEur(accBal(a))}
-  $("sErr").textContent="";changed();
+  if(ev.target.dataset.f==="bal"){const v=parseAmt(ev.target.value);if(v==null){ERR.textContent="Bitte nur Beträge eintragen, z. B. 1234,56.";return}a.bal+=v-accBal(a);ev.target.value=toEur(accBal(a))}
+  ERR.textContent="";changed();
 });
 $("accList").addEventListener("click",ev=>{
   const b=ev.target.closest("[data-f=rm]");if(!b)return;const id=b.closest(".accrow").dataset.a;
-  if(S.accounts.length<2){$("sErr").textContent="Mindestens ein Konto muss bleiben.";return}
-  if(entries.some(e=>e.k===id)||S.planAcc===id||S.subs.some(sb=>sb.k===id)){$("sErr").textContent="Dieses Konto hat noch Einträge, Abos oder ist für den Monatsplan eingestellt. Lösche oder ändere die zuerst.";return}
+  if(S.accounts.length<2){ERR.textContent="Mindestens ein Konto muss bleiben.";return}
+  if(entries.some(e=>e.k===id)||S.planAcc===id||S.subs.some(sb=>sb.k===id)){ERR.textContent="Dieses Konto hat noch Einträge, Abos oder ist für den Monatsplan eingestellt. Lösche oder ändere die zuerst.";return}
   S.accounts=S.accounts.filter(a=>a.id!==id);changed();drawSet();
 });
 $("newAccB").addEventListener("click",()=>{const n=$("newAcc").value.trim().slice(0,24);if(!n)return;
@@ -503,24 +526,24 @@ $("newAccB").addEventListener("click",()=>{const n=$("newAcc").value.trim().slic
   toast("Konto angelegt. Trag jetzt den aktuellen Stand ein.")});
 const num=(id,key,isDay)=>$(id).addEventListener("change",()=>{
   if(isDay){S[key]=Math.min(31,Math.max(1,parseInt($(id).value,10)||1));$(id).value=S[key]}
-  else{const v=parseAmt($(id).value);if(v==null||v<0){$("sErr").textContent="Bitte nur Beträge eintragen, z. B. 500 oder 1234,56.";return}S[key]=v;$(id).value=toEur(v)}
-  $("sErr").textContent="";changed()});
+  else{const v=parseAmt($(id).value);if(v==null||v<0){ERR.textContent="Bitte nur Beträge eintragen, z. B. 500 oder 1234,56.";return}S[key]=v;$(id).value=toEur(v)}
+  ERR.textContent="";changed()});
 num("sInv","inv");num("sInc","inc");num("sIncD","incDay",1);num("sEtf","etf");num("sEtfD","etfDay",1);num("sGoal","goal");
 $("subB").addEventListener("click",()=>{
   const name=$("subN").value.trim().slice(0,30),a=parseAmt($("subA").value);
-  if(!name){$("sErr").textContent="Bitte gib dem Abo einen Namen.";return}
-  if(!a||a<0){$("sErr").textContent="Bitte einen Betrag eintragen, z. B. 12,99.";return}
+  if(!name){ERR.textContent="Bitte gib dem Abo einen Namen.";return}
+  if(!a||a<0){ERR.textContent="Bitte einen Betrag eintragen, z. B. 12,99.";return}
   const abos=S.cats.aus.find(c=>c.k==="abos");
   S.subs.push({id:uid("s"),name,a,day:Number($("subD").value),k:view!=="all"&&acc(view)?view:S.planAcc,c:abos?"abos":"sonstiges",since:today(),ts:Date.now()});
-  $("subN").value="";$("subA").value="";$("sErr").textContent="";changed();drawSet();toast("Abo gespeichert.");
+  $("subN").value="";$("subA").value="";ERR.textContent="";changed();drawSet();toast("Abo gespeichert.");
 });
 $("subList").addEventListener("change",ev=>{
   const row=ev.target.closest(".sub");if(!row)return;const sb=S.subs.find(x=>x.id===row.dataset.s);if(!sb)return;const f=ev.target.dataset.f;
   if(f==="name"){const n=ev.target.value.trim().slice(0,30);if(n)sb.name=n;else ev.target.value=sb.name}
-  if(f==="a"){const v=parseAmt(ev.target.value);if(!v||v<0){$("sErr").textContent="Bitte einen Betrag eintragen, z. B. 12,99.";return}sb.a=v;ev.target.value=toEur(v)}
+  if(f==="a"){const v=parseAmt(ev.target.value);if(!v||v<0){ERR.textContent="Bitte einen Betrag eintragen, z. B. 12,99.";return}sb.a=v;ev.target.value=toEur(v)}
   if(f==="day")sb.day=Number(ev.target.value);
   if(f==="k")sb.k=ev.target.value;
-  $("sErr").textContent="";changed();
+  ERR.textContent="";changed();
 });
 $("subList").addEventListener("click",ev=>{
   const b=ev.target.closest("[data-f=rm]");if(!b)return;const id=b.closest(".sub").dataset.s;const sb=S.subs.find(x=>x.id===id);if(!sb)return;
@@ -532,7 +555,7 @@ $("subList").addEventListener("click",ev=>{
 $("sPlanAcc").addEventListener("change",ev=>{S.planAcc=ev.target.value;changed()});
 $("cSeg").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){cType=b.dataset.t;drawSet()}});
 $("catL").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const c=S.cats[cType].find(x=>x.k===b.dataset.k);
-  if(S.cats[cType].filter(x=>!x.h).length<2){$("sErr").textContent="Mindestens eine Kategorie muss bleiben.";return}
+  if(S.cats[cType].filter(x=>!x.h).length<2){ERR.textContent="Mindestens eine Kategorie muss bleiben.";return}
   if(c){c.h=true;changed();drawSet()}});
 $("sNewCatB").addEventListener("click",()=>{if(addCat(cType,$("sNewCat").value)){$("sNewCat").value="";drawSet()}});
 $("sNewCat").addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();$("sNewCatB").click()}});
@@ -540,7 +563,7 @@ $("sw").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){
 $("mSeg").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){S.mode=b.dataset.m;changed();drawSet()}});
 $("impB").addEventListener("click",()=>{
   let d;try{d=JSON.parse($("impT").value)}catch(x){d=null}
-  if(!d||d.fin!==1||!Array.isArray(d.entries)){$("sErr").textContent="Das sieht nicht nach kopierten Daten aus. Bitte nochmal kopieren und einfügen.";return}
+  if(!d||d.fin!==1||!Array.isArray(d.entries)){ERR.textContent="Das sieht nicht nach kopierten Daten aus. Bitte nochmal kopieren und einfügen.";return}
   const clean=d.entries.filter(valid).map(e=>({id:String(e.id),t:e.t,c:String(e.c),a:Math.round(e.a),d:e.d,n:String(e.n||"").slice(0,80),k:e.k?String(e.k):undefined,ts:Number(e.ts)||0}));
   [S,entries]=migrate(d.S,clean);saveS();saveE();$("impT").value="";closePanel();render();toast(entries.length+" Einträge übernommen.");
 });
@@ -568,7 +591,7 @@ $("sLock").addEventListener("change",async ev=>{
       pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000}});
       L={id:b64(cred.rawId)};lsSet("fin-lock",L);ev.target.checked=true;toast("Sperre ist an.")}
     else{await verify();L=null;try{localStorage.removeItem("fin-lock")}catch(x){}ev.target.checked=false;toast("Sperre ist aus.")}
-  }catch(x){$("sErr").textContent="Das hat nicht geklappt. Ist auf dem Handy ein Fingerabdruck eingerichtet?"}
+  }catch(x){ERR.textContent="Das hat nicht geklappt. Ist auf dem Handy ein Fingerabdruck eingerichtet?"}
 });
 
 $("status").textContent=fresh?"Willkommen! Tippe oben auf ⚙ und trag deine Konten und Einnahmen ein.":"Deine Daten sind nur auf diesem Handy gespeichert.";
