@@ -106,6 +106,10 @@ label,.lab{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .help{font-size:13px;color:var(--mut);margin:4px 0 0}
 .accrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:8px}
 .accrow .x{background:none;color:var(--mut)}
+.sub{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;display:grid;gap:8px}
+.sub .top{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
+.sub .x{background:none;color:var(--mut)}
+.subadd{display:grid;gap:8px;margin-top:10px}
 .catl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .catl span{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding-left:12px;font-size:14px;min-height:40px}
 .catl span button{border:0;background:none;width:36px;height:36px;color:var(--mut)}
@@ -153,7 +157,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <h2>Einträge</h2>
     <div id="list"></div>
   </div>
-  <div class="foot"><span id="status"></span><br>Version 4 <button id="backup">Sicherung kopieren</button></div>
+  <div class="foot"><span id="status"></span><br>Version 5 <button id="backup">Sicherung kopieren</button></div>
 </main>
 
 <button class="fab" id="add">+ Eintragen</button>
@@ -200,6 +204,16 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <label for="sPlanAcc">Beides läuft über das Konto</label><select class="inp" id="sPlanAcc"></select>
     <label for="sGoal">So viel soll jeden Monat übrig bleiben</label><input class="inp" id="sGoal" inputmode="decimal">
     <p class="help">Einnahmen und Sparplan trägt die App jeden Monat selbst ein.</p>
+  </div>
+
+  <div class="sec"><h3>Abos und feste Ausgaben</h3>
+    <p class="help">Die App trägt sie an ihrem Tag jeden Monat automatisch als Ausgabe ein.</p>
+    <div id="subList"></div>
+    <div class="subadd">
+      <input class="inp" id="subN" maxlength="30" placeholder="Name, z. B. Netflix">
+      <div class="row2"><input class="inp" id="subA" inputmode="decimal" placeholder="Betrag in €"><select class="inp" id="subD" aria-label="Tag der Abbuchung"></select></div>
+      <button type="button" class="btn2" id="subB" style="width:100%">Abo hinzufügen</button>
+    </div>
   </div>
 
   <div class="sec"><h3>Kategorien</h3>
@@ -261,7 +275,7 @@ function migrate(S,entries){
   if(!S.cats){S.cats={};for(const t in DEFCATS)S.cats[t]=DEFCATS[t].map(([k,n])=>({k,n}))}
   for(const t in DEFCATS)if(!Array.isArray(S.cats[t]))S.cats[t]=DEFCATS[t].map(([k,n])=>({k,n}));
   if(!S.planAcc||!S.accounts.some(a=>a.id===S.planAcc))S.planAcc=S.accounts[0].id;
-  if(!S.color)S.color=COLORS[0][0];if(!S.mode)S.mode="auto";
+  if(!Array.isArray(S.subs))S.subs=[];if(!S.color)S.color=COLORS[0][0];if(!S.mode)S.mode="auto";
   const first=S.accounts[0].id;
   entries=(entries||[]).filter(valid).map(e=>Object.assign({},e,{k:S.accounts.some(a=>a.id===e.k)?e.k:first}));
   return[S,entries];
@@ -286,8 +300,16 @@ function autos(){
       if(d>a.start&&d<=t)out.push({id:"auto-"+k+"-"+m,t:tp,c,a:amt,d,n,k:a.id,ts:0,auto:true});
     }
   }
+  for(const sb of S.subs){
+    const sa=acc(sb.k)||S.accounts[0];if(!(sb.a>0)||!sb.since)continue;
+    for(let m=ymOf(sb.since);m<=ymOf(t);m=ymAdd(m,1)){
+      const d=m+"-"+pad(sb.day?Math.min(sb.day,dim(m)):dim(m));
+      if(d>=sb.since&&d<=t&&(!sb.end||d<=sb.end))out.push({id:"auto-sub-"+sb.id+"-"+m,t:"aus",c:sb.c||"abos",a:sb.a,d,n:sb.name,k:sa.id,ts:sb.ts||0,auto:true,sub:true});
+    }
+  }
   return out;
 }
+function upcomingSubs(ym){const t=today();let s=0;for(const sb of S.subs){if(!(sb.a>0)||sb.end)continue;const d=ym+"-"+pad(sb.day?Math.min(sb.day,dim(ym)):dim(ym));if(d>t&&d>=sb.since)s+=sb.a}return s}
 const allE=()=>entries.concat(autos());
 function sums(list){const s={aus:0,ein:0,anl:0};for(const e of list)s[e.t]+=e.a;return s}
 const accBal=a=>{const s=sums(allE().filter(e=>e.k===a.id&&counted(e)));return a.bal+s.ein-s.aus-s.anl};
@@ -338,7 +360,7 @@ function render(){
     const free=S.inc-S.etf-S.goal;
     if(ym===sYm){const sd=Number(first.slice(8)),f=(D-sd+1)/D;budget=Math.round(free*f)-sums(cur.filter(e=>counted(e)&&!e.auto)).anl;frac=ym===tY?(day-sd+1)/(D-sd+1):1}
     else{budget=Math.max(S.inc,cc.ein)-Math.max(S.etf,cc.anl)-S.goal;frac=ym===tY?day/D:1}
-    const rest=budget-cc.aus,elapsed=ym===sYm?day-Number(first.slice(8))+1:day;
+    const upc=ym===tY?upcomingSubs(ym):0,rest=budget-cc.aus-upc,elapsed=ym===sYm?day-Number(first.slice(8))+1:day;
     if(ym<tY){big=rest>=0?`${money(rest)} unter dem Plan`:`${money(-rest)} zu viel ausgegeben`;cls=rest>=0?"ok":"bad";sub=rest>=0?"Ziel geschafft.":`Es ist weniger übrig geblieben als die geplanten ${money(S.goal)}.`}
     else{
       big=rest>=0?`Noch ${money(rest)} zum Ausgeben`:`${money(-rest)} zu viel ausgegeben`;
@@ -346,6 +368,7 @@ function render(){
       if(rest<0){cls="bad";sub=`Damit bleiben diesen Monat keine ${money(S.goal)} übrig.`}
       else if(cc.aus>budget*frac*1.1+1000&&elapsed>=3){cls="meh";sub=`Etwa ${money(per)} pro Tag. Du bist etwas schneller als geplant.`}
       else sub=`Etwa ${money(per)} pro Tag bis Monatsende.`;
+      if(upc)sub+=` Kommende Abos (${money(upc)}) sind schon abgezogen.`;
     }
     $("paceBox").hidden=!(budget>0);
     if(budget>0){$("pace").className="pace "+cls;$("paceI").style.width=Math.min(100,cc.aus/budget*100)+"%";$("paceS").style.left=Math.min(100,frac*100)+"%";$("plL").textContent="Ausgegeben "+money(cc.aus);$("plR").textContent="Plan "+money(budget)}
@@ -371,8 +394,9 @@ function render(){
   else{let h="",dd="";
     for(const e of shown){
       if(e.d!==dd){dd=e.d;const[y,m,d]=dd.split("-").map(Number);h+=`<div class="day">${esc(new Date(y,m-1,d).toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}))}</div>`}
-      const info=[e.auto?"automatisch":"",e.n||"",view==="all"&&S.accounts.length>1?(acc(e.k)||{}).name||"":""].filter(Boolean).join(" · ")||TYPE[e.t];
-      h+=`<button class="it" data-id="${esc(e.id)}"><span class="tx"><b>${esc(catName(e.t,e.c))}</b><small>${esc(info)}</small></span><span class="v${e.t==="ein"?" p":""}">${e.t==="ein"?"+":"−"} ${money(e.a)}</span></button>`;
+      const title=e.sub?e.n:catName(e.t,e.c);
+      const info=[e.auto?"automatisch":"",e.sub?catName(e.t,e.c):e.n||"",view==="all"&&S.accounts.length>1?(acc(e.k)||{}).name||"":""].filter(Boolean).join(" · ")||TYPE[e.t];
+      h+=`<button class="it" data-id="${esc(e.id)}"><span class="tx"><b>${esc(title)}</b><small>${esc(info)}</small></span><span class="v${e.t==="ein"?" p":""}">${e.t==="ein"?"+":"−"} ${money(e.a)}</span></button>`;
     }
     $("list").innerHTML=h;
   }
@@ -446,6 +470,12 @@ $("toastB").addEventListener("click",()=>{if(lastDel){entries.push(lastDel);last
 // ---------- Einstellungen ----------
 function drawSet(){
   $("accList").innerHTML=S.accounts.map(a=>`<div class="accrow" data-a="${esc(a.id)}"><input class="inp" data-f="name" value="${esc(a.name)}" aria-label="Name des Kontos" maxlength="24"><input class="inp" data-f="bal" inputmode="decimal" value="${toEur(accBal(a))}" aria-label="Aktueller Stand in Euro"><button type="button" class="x" data-f="rm" aria-label="Konto entfernen">✕</button></div>`).join("");
+  const dayOpts=sel=>`<option value="0"${!sel?" selected":""}>Am Monatsende</option>`+Array.from({length:31},(_,i)=>`<option value="${i+1}"${sel===i+1?" selected":""}>Am ${i+1}.</option>`).join("");
+  const accOpts=sel=>S.accounts.map(a=>`<option value="${esc(a.id)}"${a.id===sel?" selected":""}>${esc(a.name)}</option>`).join("");
+  $("subList").innerHTML=S.subs.filter(sb=>!sb.end).map(sb=>`<div class="sub" data-s="${esc(sb.id)}"><div class="top"><input class="inp" data-f="name" value="${esc(sb.name)}" maxlength="30" aria-label="Name"><button type="button" class="x" data-f="rm" aria-label="Abo beenden">✕</button></div>
+    <div class="row2"><input class="inp" data-f="a" inputmode="decimal" value="${toEur(sb.a)}" aria-label="Betrag"><select class="inp" data-f="day" aria-label="Tag">${dayOpts(sb.day)}</select></div>
+    ${S.accounts.length>1?`<select class="inp" data-f="k" aria-label="Konto">${accOpts(sb.k)}</select>`:""}</div>`).join("");
+  if(!$("subD").options.length)$("subD").innerHTML=dayOpts(0);
   $("sInv").value=toEur(S.inv);$("sInc").value=toEur(S.inc);$("sIncD").value=S.incDay;$("sEtf").value=toEur(S.etf);$("sEtfD").value=S.etfDay;$("sGoal").value=toEur(S.goal);
   $("sPlanAcc").innerHTML=S.accounts.map(a=>`<option value="${esc(a.id)}"${a.id===S.planAcc?" selected":""}>${esc(a.name)}</option>`).join("");
   for(const b of $("cSeg").children)b.setAttribute("aria-pressed",b.dataset.t===cType);
@@ -465,7 +495,7 @@ $("accList").addEventListener("change",ev=>{
 $("accList").addEventListener("click",ev=>{
   const b=ev.target.closest("[data-f=rm]");if(!b)return;const id=b.closest(".accrow").dataset.a;
   if(S.accounts.length<2){$("sErr").textContent="Mindestens ein Konto muss bleiben.";return}
-  if(entries.some(e=>e.k===id)||S.planAcc===id){$("sErr").textContent="Dieses Konto hat noch Einträge oder ist für den Monatsplan eingestellt. Lösche oder ändere die zuerst.";return}
+  if(entries.some(e=>e.k===id)||S.planAcc===id||S.subs.some(sb=>sb.k===id)){$("sErr").textContent="Dieses Konto hat noch Einträge, Abos oder ist für den Monatsplan eingestellt. Lösche oder ändere die zuerst.";return}
   S.accounts=S.accounts.filter(a=>a.id!==id);changed();drawSet();
 });
 $("newAccB").addEventListener("click",()=>{const n=$("newAcc").value.trim().slice(0,24);if(!n)return;
@@ -476,6 +506,29 @@ const num=(id,key,isDay)=>$(id).addEventListener("change",()=>{
   else{const v=parseAmt($(id).value);if(v==null||v<0){$("sErr").textContent="Bitte nur Beträge eintragen, z. B. 500 oder 1234,56.";return}S[key]=v;$(id).value=toEur(v)}
   $("sErr").textContent="";changed()});
 num("sInv","inv");num("sInc","inc");num("sIncD","incDay",1);num("sEtf","etf");num("sEtfD","etfDay",1);num("sGoal","goal");
+$("subB").addEventListener("click",()=>{
+  const name=$("subN").value.trim().slice(0,30),a=parseAmt($("subA").value);
+  if(!name){$("sErr").textContent="Bitte gib dem Abo einen Namen.";return}
+  if(!a||a<0){$("sErr").textContent="Bitte einen Betrag eintragen, z. B. 12,99.";return}
+  const abos=S.cats.aus.find(c=>c.k==="abos");
+  S.subs.push({id:uid("s"),name,a,day:Number($("subD").value),k:view!=="all"&&acc(view)?view:S.planAcc,c:abos?"abos":"sonstiges",since:today(),ts:Date.now()});
+  $("subN").value="";$("subA").value="";$("sErr").textContent="";changed();drawSet();toast("Abo gespeichert.");
+});
+$("subList").addEventListener("change",ev=>{
+  const row=ev.target.closest(".sub");if(!row)return;const sb=S.subs.find(x=>x.id===row.dataset.s);if(!sb)return;const f=ev.target.dataset.f;
+  if(f==="name"){const n=ev.target.value.trim().slice(0,30);if(n)sb.name=n;else ev.target.value=sb.name}
+  if(f==="a"){const v=parseAmt(ev.target.value);if(!v||v<0){$("sErr").textContent="Bitte einen Betrag eintragen, z. B. 12,99.";return}sb.a=v;ev.target.value=toEur(v)}
+  if(f==="day")sb.day=Number(ev.target.value);
+  if(f==="k")sb.k=ev.target.value;
+  $("sErr").textContent="";changed();
+});
+$("subList").addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-f=rm]");if(!b)return;const id=b.closest(".sub").dataset.s;const sb=S.subs.find(x=>x.id===id);if(!sb)return;
+  const booked=autos().some(e=>e.id.startsWith("auto-sub-"+id+"-"));
+  if(booked)sb.end=today();
+  else S.subs=S.subs.filter(x=>x.id!==id);
+  changed();drawSet();toast(booked?"Abo beendet. Bisherige Abbuchungen bleiben drin.":"Abo entfernt.");
+});
 $("sPlanAcc").addEventListener("change",ev=>{S.planAcc=ev.target.value;changed()});
 $("cSeg").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){cType=b.dataset.t;drawSet()}});
 $("catL").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const c=S.cats[cType].find(x=>x.k===b.dataset.k);
