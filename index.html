@@ -37,7 +37,7 @@ header{background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-
 .hsub{font-size:14px;opacity:.85;margin-top:6px}
 /* Karten */
 .card{background:var(--card);border-radius:18px;padding:18px;margin-top:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-header + main .card:first-child{margin-top:-14px}
+header + main .card:first-child,header + main .remind[hidden] + .card{margin-top:-14px}
 .mon{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px -6px 6px}
 .mon span{font-weight:600;font-size:15px}
 .nav{width:40px;height:40px;border:0;border-radius:50%;background:none;font-size:22px;color:var(--mut)}
@@ -140,6 +140,9 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
 .tabs button[aria-current=page]{color:var(--accT)}
 .tabs button[aria-current=page] svg{background:color-mix(in srgb,var(--accT) 18%,transparent);border-radius:12px;width:56px;padding:2px 16px;box-sizing:content-box;margin:0 -16px}
 .mc h2{margin-bottom:4px}
+.remind{border:2px solid var(--accT)}
+.remind p{margin:4px 0 10px;color:var(--mut);font-size:15px}
+.remind .save{min-height:46px;font-size:16px}
 .mtop{margin:16px 4px 0}
 #pMoney .card:first-of-type{margin-top:8px}
 .lock{position:fixed;inset:0;z-index:50;background:var(--acc);color:#fff;display:grid;place-items:center;text-align:center;padding:24px}
@@ -157,6 +160,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
   </div>
 </header>
 <main class="wrap" id="pMain">
+  <div class="card remind" id="remind" hidden><b>Zeit für den Kontoabgleich</b><p>Der Monat ist fast vorbei. Vergleich kurz deine Konten mit der Bank-App.</p><div class="acts"><button type="button" class="btn2" id="remLater">Später</button><button type="button" class="save" id="remGo">Jetzt abgleichen</button></div></div>
   <div class="card">
     <div class="mon"><button class="nav" id="prev" aria-label="Vorheriger Monat">‹</button><span id="mLbl"></span><button class="nav" id="next" aria-label="Nächster Monat">›</button></div>
     <div class="left" id="left"></div>
@@ -172,7 +176,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <h2>Einträge</h2>
     <div id="list"></div>
   </div>
-  <div class="foot"><span id="status"></span><br>Version 7</div>
+  <div class="foot"><span id="status"></span><br>Version 8</div>
 </main>
 <main class="wrap" id="pMoney" hidden>
   <p class="help mtop">Hier trägst du ein, was jeden Monat gleich ist. Änderungen werden sofort gespeichert.</p>
@@ -247,6 +251,13 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <span class="lab">Farbe</span><div class="sw" id="sw"></div>
     <span class="lab">Hell oder dunkel</span>
     <div class="seg" id="mSeg"><button type="button" data-m="auto">Automatisch</button><button type="button" data-m="light">Hell</button><button type="button" data-m="dark">Dunkel</button></div>
+  </div>
+
+  <div class="sec"><h3>Erinnerung an den Kontoabgleich</h3>
+    <label class="tog"><input type="checkbox" id="sNotif"> Benachrichtigung am Monatsende</label>
+    <p class="help" id="notifHelp">Android entscheidet selbst, wann die App im Hintergrund nachschauen darf. Die Benachrichtigung kann deshalb mal später kommen oder ausfallen.</p>
+    <button type="button" class="btn2" id="ics" style="width:100%;margin-top:10px">Als Termin in meinen Kalender eintragen</button>
+    <p class="help">Am zuverlässigsten: ein Kalender-Termin, der sich jeden Monat am letzten Tag wiederholt.</p>
   </div>
 
   <div class="sec"><h3>Sicherheit und Daten</h3>
@@ -345,7 +356,7 @@ function applyTheme(){
 
 // ---------- Übersicht ----------
 function render(){
-  applyTheme();
+  applyTheme();drawRemind();
   if(view!=="all"&&!acc(view))view="all";
   // Konto-Auswahl
   $("accs").innerHTML=S.accounts.length>1?[["all","Alle Konten"]].concat(S.accounts.map(a=>[a.id,a.name])).map(([id,n])=>`<button data-v="${esc(id)}" aria-pressed="${id===view}">${esc(n)}</button>`).join(""):"";
@@ -497,6 +508,37 @@ function showPage(p){page=p;$("pMain").hidden=p!=="pMain";$("pMoney").hidden=p!=
   if(p==="pMoney"){ERR.textContent="";drawSet()}window.scrollTo(0,0)}
 document.querySelector(".tabs").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)showPage(b.dataset.p)});
 
+// ---------- Erinnerung ----------
+function reconDue(){const t=today(),d=Number(t.slice(8)),m=ymOf(t);
+  const lastDay=d===dim(m),early=d<=3;if(!lastDay&&!early)return false;
+  const from=lastDay?t:ymAdd(m,-1)+"-"+pad(dim(ymAdd(m,-1)));
+  return !(S.lastRecon&&S.lastRecon>=from)&&lsGet("fin-remLater")!==t&&entries.length+S.subs.length>0;}
+function drawRemind(){$("remind").hidden=!reconDue()}
+$("remLater").addEventListener("click",()=>{lsSet("fin-remLater",today());drawRemind()});
+$("remGo").addEventListener("click",()=>showPage("pMoney"));
+if(location.hash==="#abgleich"){setTimeout(()=>showPage("pMoney"),50);history.replaceState(null,"",location.pathname)}
+$("sNotif").checked=!!S.notif;
+$("sNotif").addEventListener("change",async ev=>{
+  const on=ev.target.checked;
+  if(!on){S.notif=false;saveS();try{const r=await navigator.serviceWorker.ready;await r.periodicSync.unregister("monatsende")}catch(x){}return}
+  ev.target.checked=false;
+  try{
+    if(!("Notification" in window))throw 0;
+    const p=await Notification.requestPermission();if(p!=="granted"){ERR.textContent="Benachrichtigungen sind für die App nicht erlaubt. Du kannst das in den Android-Einstellungen der App ändern.";return}
+    const r=await navigator.serviceWorker.ready;
+    if(!r.periodicSync){ERR.textContent="Dein Handy unterstützt das leider nicht. Nimm am besten den Kalender-Termin.";return}
+    await r.periodicSync.register("monatsende",{minInterval:6*60*60*1000});
+    S.notif=true;saveS();ev.target.checked=true;toast("Erinnerung ist an.");
+  }catch(x){ERR.textContent="Das hat nicht geklappt. Nimm am besten den Kalender-Termin."}
+});
+$("ics").addEventListener("click",()=>{
+  const t=today().replace(/-/g,""),ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Meine Finanzen//DE","BEGIN:VEVENT","UID:kontoabgleich-"+t+"@meine-finanzen","DTSTAMP:"+t+"T000000Z",
+    "DTSTART;VALUE=DATE:"+ymOf(today()).replace("-","")+pad(dim(ymOf(today()))),"RRULE:FREQ=MONTHLY;BYMONTHDAY=-1","SUMMARY:Kontoabgleich in Meine Finanzen",
+    "DESCRIPTION:Konten in der App mit der Bank-App vergleichen.","BEGIN:VALARM","TRIGGER:PT18H","ACTION:DISPLAY","DESCRIPTION:Kontoabgleich","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download="kontoabgleich.ics";document.body.appendChild(a);a.click();a.remove();
+  toast("Datei geladen. Tippe sie an und füge den Termin deinem Kalender hinzu.");
+});
+
 // ---------- Einstellungen ----------
 function drawSet(){
   $("accList").innerHTML=S.accounts.map(a=>`<div class="accrow" data-a="${esc(a.id)}"><input class="inp" data-f="name" value="${esc(a.name)}" aria-label="Name des Kontos" maxlength="24"><span class="abal">${money(accBal(a))}</span><button type="button" class="x" data-f="rm" aria-label="Konto entfernen">✕</button>
@@ -527,6 +569,7 @@ function recalc(row,a){
   const v=parseAmt(row.querySelector("[data-f=real]").value),out=row.querySelector(".diff"),go=row.querySelector("[data-f=book]");
   if(v==null||row.querySelector("[data-f=real]").value.trim()===""){out.textContent="";go.hidden=true;return}
   const d=v-accBal(a);go.hidden=d===0;
+  if(d===0&&S.lastRecon!==today()){S.lastRecon=today();saveS();render()}
   out.textContent=d===0?"Passt genau, nichts zu tun.":d<0?`Die App zeigt ${money(-d)} zu viel. Vermutlich fehlt eine Ausgabe.`:`Die App zeigt ${money(d)} zu wenig. Vermutlich fehlt eine Einnahme.`;
   go.dataset.d=d;
 }
@@ -541,7 +584,7 @@ $("accList").addEventListener("click",ev=>{
   const bb=ev.target.closest("[data-f=book]");
   if(bb){const row=bb.closest(".accrow"),a=acc(row.dataset.a),d=Number(bb.dataset.d);if(!d)return;
     entries.push({id:uid("e"),t:d>0?"ein":"aus",c:"abgleich",a:Math.abs(d),d:today(),n:"Abgleich mit Bank",k:a.id,ts:Date.now(),x:true});
-    saveE();render();drawSet();toast(a.name+" stimmt jetzt mit deiner Bank überein.");return}
+    S.lastRecon=today();saveS();saveE();render();drawSet();toast(a.name+" stimmt jetzt mit deiner Bank überein.");return}
 
   const b=ev.target.closest("[data-f=rm]");if(!b)return;const id=b.closest(".accrow").dataset.a;
   if(S.accounts.length<2){ERR.textContent="Mindestens ein Konto muss bleiben.";return}
