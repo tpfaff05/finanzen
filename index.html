@@ -106,6 +106,13 @@ label,.lab{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .help{font-size:13px;color:var(--mut);margin:4px 0 0}
 .accrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:8px}
 .accrow .x{background:none;color:var(--mut)}
+.abal{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.accrow{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.recon{grid-column:1/-1}
+.recon .btn2{width:100%;min-height:42px;font-size:14px}
+.recbox{display:grid;gap:8px;background:var(--soft);border-radius:12px;padding:12px}
+.recbox p{margin:0;font-size:14px}
+.recbox .diff{font-weight:700}
 .sub{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;display:grid;gap:8px}
 .sub .top{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
 .sub .x{background:none;color:var(--mut)}
@@ -165,13 +172,13 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <h2>Einträge</h2>
     <div id="list"></div>
   </div>
-  <div class="foot"><span id="status"></span><br>Version 6</div>
+  <div class="foot"><span id="status"></span><br>Version 7</div>
 </main>
 <main class="wrap" id="pMoney" hidden>
   <p class="help mtop">Hier trägst du ein, was jeden Monat gleich ist. Änderungen werden sofort gespeichert.</p>
   <div class="err" id="mErr" role="alert"></div>
   <div class="card mc"><h2>Konten</h2>
-    <p class="help">Trag bei jedem Konto ein, wie viel gerade drauf ist. Die App rechnet ab dann mit deinen Einträgen weiter.</p>
+    <p class="help">Stimmt ein Stand nicht mit deiner Bank-App überein? Tippe auf „Mit Bank abgleichen“ und trag den echten Stand ein.</p>
     <div id="accList"></div>
     <div class="addrow"><input class="inp" id="newAcc" maxlength="24" placeholder="Neues Konto, z. B. Sparkonto"><button type="button" class="btn2" id="newAccB">Hinzufügen</button></div>
     <label for="sInv">Bisher angelegt (ETF, Aktien usw.)</label><input class="inp" id="sInv" inputmode="decimal">
@@ -304,7 +311,7 @@ if(!fresh){saveS();saveE()}
 
 let ym=ymOf(today()),view="all",editing=null,ftype="aus",fcat=null,facc=null,showAll=false,lastDel=null,cType="aus";
 const acc=id=>S.accounts.find(a=>a.id===id);
-const catName=(t,k)=>((S.cats[t]||[]).find(c=>c.k===k)||{n:"Sonstiges"}).n;
+const catName=(t,k)=>k==="abgleich"?"Kontoabgleich":((S.cats[t]||[]).find(c=>c.k===k)||{n:"Sonstiges"}).n;
 const counted=e=>{const a=acc(e.k);if(!a)return false;return e.d>a.start||(e.d===a.start&&(e.ts||0)>a.startTs)};
 
 function autos(){
@@ -359,7 +366,7 @@ function render(){
   $("mLbl").textContent=ymName(ym);$("next").disabled=ym>=ymOf(today());
   const first=S.accounts.reduce((m,a)=>a.start<m?a.start:m,S.accounts[0].start);
   const sYm=ymOf(first),tY=ymOf(today()),D=dim(ym),day=Number(today().slice(8));
-  const cc=sums(cur.filter(counted));
+  const cc=sums(cur.filter(e=>counted(e)&&!e.x));
   let budget,frac,cls="ok",big,sub="";
   if(view!=="all"){
     // Einzelnes Konto: nur was rein und raus ging
@@ -391,10 +398,10 @@ function render(){
   $("left").textContent=big;$("left").className="left "+cls;$("lsub").textContent=sub;
 
   // Kategorien
-  const by={};for(const e of cur)if(e.t==="aus")by[e.c]=(by[e.c]||0)+e.a;
+  const by={};for(const e of cur)if(e.t==="aus"&&!e.x)by[e.c]=(by[e.c]||0)+e.a;
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   const hist=[1,2,3].map(k=>ymAdd(ym,-k)).filter(m=>m>sYm&&A.some(e=>ymOf(e.d)===m&&e.t==="aus"&&inV(e)));
-  const avg={};for(const e of A)if(e.t==="aus"&&inV(e)&&hist.includes(ymOf(e.d)))avg[e.c]=(avg[e.c]||0)+e.a/hist.length;
+  const avg={};for(const e of A)if(e.t==="aus"&&!e.x&&inV(e)&&hist.includes(ymOf(e.d)))avg[e.c]=(avg[e.c]||0)+e.a/hist.length;
   const fr=ym===tY?day/D:1;
   if(!rows.length)$("cats").innerHTML=`<p class="empty">Noch keine Ausgaben in diesem Monat.</p>`;
   else{const max=rows[0][1],tot=rows.reduce((s,r)=>s+r[1],0);
@@ -442,7 +449,7 @@ function drawPick(){
   const vis=S.cats[ftype].filter(c=>!c.h||c.k===fcat);
   $("pick").innerHTML=vis.map(c=>`<button type="button" class="chip" data-c="${esc(c.k)}" aria-pressed="${c.k===fcat}">${esc(c.n)}</button>`).join("")+`<button type="button" class="chip add" id="addCat">+ Neue Kategorie</button>`;
 }
-function setType(t){ftype=t;for(const b of $("seg").children)b.setAttribute("aria-pressed",b.dataset.t===t);if(!S.cats[t].some(c=>c.k===fcat))fcat=null;drawPick()}
+function setType(t){ftype=t;for(const b of $("seg").children)b.setAttribute("aria-pressed",b.dataset.t===t);if(!S.cats[t].some(c=>c.k===fcat)&&fcat!=="abgleich")fcat=null;drawPick()}
 function openEntry(e){
   editing=e||null;$("shT").textContent=e?"Eintrag ändern":"Neuer Eintrag";$("del").hidden=!e;$("err").textContent="";$("newCatRow").hidden=true;
   facc=e?e.k:(view!=="all"?view:(S.accounts.length===1?S.accounts[0].id:null));
@@ -468,7 +475,7 @@ $("sheet").addEventListener("submit",ev=>{
   if(!a||a<0){$("err").textContent="Bitte einen Betrag eintragen, z. B. 12,50.";return}
   if(!fcat){$("err").textContent="Bitte eine Kategorie antippen.";return}
   const d=$("fD").value||today();
-  const e={id:editing?editing.id:uid("e"),t:ftype,c:fcat,a,d,n:$("fN").value.trim().slice(0,80),k:facc,ts:editing&&editing.ts||Date.now()};
+  const e={id:editing?editing.id:uid("e"),t:ftype,c:fcat,a,d,n:$("fN").value.trim().slice(0,80),k:facc,ts:editing&&editing.ts||Date.now()};if(editing&&editing.x&&fcat==="abgleich")e.x=true;
   const i=entries.findIndex(x=>x.id===e.id);if(i>=0)entries[i]=e;else entries.push(e);
   saveE();closePanel();if(ymOf(d)!==ym)ym=ymOf(d);render();toast(editing?"Geändert":"Gespeichert");
 });
@@ -492,7 +499,8 @@ document.querySelector(".tabs").addEventListener("click",ev=>{const b=ev.target.
 
 // ---------- Einstellungen ----------
 function drawSet(){
-  $("accList").innerHTML=S.accounts.map(a=>`<div class="accrow" data-a="${esc(a.id)}"><input class="inp" data-f="name" value="${esc(a.name)}" aria-label="Name des Kontos" maxlength="24"><input class="inp" data-f="bal" inputmode="decimal" value="${toEur(accBal(a))}" aria-label="Aktueller Stand in Euro"><button type="button" class="x" data-f="rm" aria-label="Konto entfernen">✕</button></div>`).join("");
+  $("accList").innerHTML=S.accounts.map(a=>`<div class="accrow" data-a="${esc(a.id)}"><input class="inp" data-f="name" value="${esc(a.name)}" aria-label="Name des Kontos" maxlength="24"><span class="abal">${money(accBal(a))}</span><button type="button" class="x" data-f="rm" aria-label="Konto entfernen">✕</button>
+    <div class="recon"><button type="button" class="btn2" data-f="rec">Mit Bank abgleichen</button></div></div>`).join("");
   const dayOpts=sel=>`<option value="0"${!sel?" selected":""}>Am Monatsende</option>`+Array.from({length:31},(_,i)=>`<option value="${i+1}"${sel===i+1?" selected":""}>Am ${i+1}.</option>`).join("");
   const accOpts=sel=>S.accounts.map(a=>`<option value="${esc(a.id)}"${a.id===sel?" selected":""}>${esc(a.name)}</option>`).join("");
   $("subList").innerHTML=S.subs.filter(sb=>!sb.end).map(sb=>`<div class="sub" data-s="${esc(sb.id)}"><div class="top"><input class="inp" data-f="name" value="${esc(sb.name)}" maxlength="30" aria-label="Name"><button type="button" class="x" data-f="rm" aria-label="Abo beenden">✕</button></div>
@@ -512,10 +520,29 @@ function changed(){saveS();render()}
 $("accList").addEventListener("change",ev=>{
   const row=ev.target.closest(".accrow");if(!row)return;const a=acc(row.dataset.a);if(!a)return;
   if(ev.target.dataset.f==="name"){const n=ev.target.value.trim().slice(0,24);if(n)a.name=n;else ev.target.value=a.name}
-  if(ev.target.dataset.f==="bal"){const v=parseAmt(ev.target.value);if(v==null){ERR.textContent="Bitte nur Beträge eintragen, z. B. 1234,56.";return}a.bal+=v-accBal(a);ev.target.value=toEur(accBal(a))}
+  if(ev.target.dataset.f==="real"){recalc(row,a);return}
   ERR.textContent="";changed();
 });
+function recalc(row,a){
+  const v=parseAmt(row.querySelector("[data-f=real]").value),out=row.querySelector(".diff"),go=row.querySelector("[data-f=book]");
+  if(v==null||row.querySelector("[data-f=real]").value.trim()===""){out.textContent="";go.hidden=true;return}
+  const d=v-accBal(a);go.hidden=d===0;
+  out.textContent=d===0?"Passt genau, nichts zu tun.":d<0?`Die App zeigt ${money(-d)} zu viel. Vermutlich fehlt eine Ausgabe.`:`Die App zeigt ${money(d)} zu wenig. Vermutlich fehlt eine Einnahme.`;
+  go.dataset.d=d;
+}
+$("accList").addEventListener("input",ev=>{if(ev.target.dataset.f==="real"){const row=ev.target.closest(".accrow");recalc(row,acc(row.dataset.a))}});
 $("accList").addEventListener("click",ev=>{
+  const rb=ev.target.closest("[data-f=rec]");
+  if(rb){const row=rb.closest(".accrow"),a=acc(row.dataset.a);
+    rb.parentNode.innerHTML=`<div class="recbox"><label style="margin:0">Stand laut Bank-App heute</label><input class="inp" data-f="real" inputmode="decimal" placeholder="z. B. 1234,56">
+      <p class="diff"></p><button type="button" class="save" data-f="book" hidden>Differenz als Korrektur buchen</button>
+      <p class="help">Die Korrektur zählt nicht als Ausgabe oder Einnahme in deiner Übersicht. Besser ist es aber, den fehlenden Eintrag zu suchen und nachzutragen.</p></div>`;
+    row.querySelector("[data-f=real]").focus();return}
+  const bb=ev.target.closest("[data-f=book]");
+  if(bb){const row=bb.closest(".accrow"),a=acc(row.dataset.a),d=Number(bb.dataset.d);if(!d)return;
+    entries.push({id:uid("e"),t:d>0?"ein":"aus",c:"abgleich",a:Math.abs(d),d:today(),n:"Abgleich mit Bank",k:a.id,ts:Date.now(),x:true});
+    saveE();render();drawSet();toast(a.name+" stimmt jetzt mit deiner Bank überein.");return}
+
   const b=ev.target.closest("[data-f=rm]");if(!b)return;const id=b.closest(".accrow").dataset.a;
   if(S.accounts.length<2){ERR.textContent="Mindestens ein Konto muss bleiben.";return}
   if(entries.some(e=>e.k===id)||S.planAcc===id||S.subs.some(sb=>sb.k===id)){ERR.textContent="Dieses Konto hat noch Einträge, Abos oder ist für den Monatsplan eingestellt. Lösche oder ändere die zuerst.";return}
@@ -564,7 +591,7 @@ $("mSeg").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b
 $("impB").addEventListener("click",()=>{
   let d;try{d=JSON.parse($("impT").value)}catch(x){d=null}
   if(!d||d.fin!==1||!Array.isArray(d.entries)){ERR.textContent="Das sieht nicht nach kopierten Daten aus. Bitte nochmal kopieren und einfügen.";return}
-  const clean=d.entries.filter(valid).map(e=>({id:String(e.id),t:e.t,c:String(e.c),a:Math.round(e.a),d:e.d,n:String(e.n||"").slice(0,80),k:e.k?String(e.k):undefined,ts:Number(e.ts)||0}));
+  const clean=d.entries.filter(valid).map(e=>({id:String(e.id),t:e.t,c:String(e.c),a:Math.round(e.a),d:e.d,n:String(e.n||"").slice(0,80),k:e.k?String(e.k):undefined,ts:Number(e.ts)||0,x:!!e.x}));
   [S,entries]=migrate(d.S,clean);saveS();saveE();$("impT").value="";closePanel();render();toast(entries.length+" Einträge übernommen.");
 });
 $("backup").addEventListener("click",async()=>{
