@@ -176,7 +176,7 @@ textarea.inp{font:13px/1.4 monospace;resize:vertical}
     <h2>Einträge</h2>
     <div id="list"></div>
   </div>
-  <div class="foot"><span id="status"></span><br>Version 8</div>
+  <div class="foot"><span id="status"></span><br>Version 9</div>
 </main>
 <main class="wrap" id="pMoney" hidden>
   <p class="help mtop">Hier trägst du ein, was jeden Monat gleich ist. Änderungen werden sofort gespeichert.</p>
@@ -391,8 +391,9 @@ function render(){
     $("paceBox").hidden=true;
   }else{
     const free=S.inc-S.etf-S.goal;
-    if(ym===sYm){const sd=Number(first.slice(8)),f=(D-sd+1)/D;budget=Math.round(free*f)-sums(cur.filter(e=>counted(e)&&!e.auto)).anl;frac=ym===tY?(day-sd+1)/(D-sd+1):1}
-    else{budget=Math.max(S.inc,cc.ein)-Math.max(S.etf,cc.anl)-S.goal;frac=ym===tY?day/D:1}
+    const man=sums(cur.filter(e=>counted(e)&&!e.auto&&!e.x));
+    if(ym===sYm){const sd=Number(first.slice(8)),f=(D-sd+1)/D;budget=Math.round(free*f)+man.ein-man.anl;frac=ym===tY?(day-sd+1)/(D-sd+1):1}
+    else{budget=free+man.ein-man.anl;frac=ym===tY?day/D:1}
     const upc=ym===tY?upcomingSubs(ym):0,rest=budget-cc.aus-upc,elapsed=ym===sYm?day-Number(first.slice(8))+1:day;
     if(ym<tY){big=rest>=0?`${money(rest)} unter dem Plan`:`${money(-rest)} zu viel ausgegeben`;cls=rest>=0?"ok":"bad";sub=rest>=0?"Ziel geschafft.":`Es ist weniger übrig geblieben als die geplanten ${money(S.goal)}.`}
     else{
